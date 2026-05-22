@@ -25,6 +25,13 @@ const FLASHCARDS = [
   { term: "Entry Model 3", def: "HTF + BOS + FVG + OTE\n= Model 1 + Fibonacci OTE\n• หลัง BOS + FVG: รอ retracement เข้า 61.8–78.6%\n• FVG อยู่ใน OTE = confluence สูงมาก", tag: "Model" },
   { term: "Entry Model 4", def: "HTF + BOS + IDM + FVG + OTE (Highest Confluence)\n= Model 2 + OTE\n• ต้องการทุกเงื่อนไข: HTF POI + Liq Grab + BOS + IDM + FVG + OTE\n• เหมาะสำหรับ high-value setups เท่านั้น", tag: "Model" },
   { term: "Entry Model 5", def: "Box Setup (Consolidation Breakout)\nBearish: Consolidation → Aggressive down → Retest low = entry short\nBullish: Consolidation → Aggressive up → Retest high = entry long", tag: "Model" },
+  { term: "IFVG (Inverse FVG)", def: "FVG เดิมที่ถูก break ผ่าน → กลับทิศเป็น S/R ใหม่\n• Bullish FVG โดน break ลง → กลายเป็น Bearish IFVG (resistance)\n• Bearish FVG โดน break ขึ้น → กลายเป็น Bullish IFVG (support)\n• ใช้เป็น entry zone: ราคา retrace กลับมา tap IFVG → entry ทิศใหม่\n• แรงกว่า FVG ปกติ เพราะ sentiment เปลี่ยนแล้ว", tag: "PD Arrays" },
+  { term: "Breaker Block (รายละเอียด)", def: "OB ที่ fail กลายเป็น S/R ใหม่ตรงข้าม\nBullish Breaker:\n1. Low → High → Lower Low (sweep SSL)\n2. Reverse + Break ผ่าน High เดิม\n3. Last up candle ก่อน lower low = Bullish Breaker zone\n4. ราคากลับมา test → entry long\nBearish Breaker:\n1. High → Low → Higher High (sweep BSL)\n2. Reverse + Break ผ่าน Low เดิม\n3. Last down candle ก่อน higher high = Bearish Breaker zone\n• Sweet spot: IFVG overlap กับ Breaker = confluence สูงสุด", tag: "PD Arrays" },
+  { term: "Rejection Block", def: "Reversal pattern ที่ swing high/low — ใช้ highest body เป็น level\n• เกิดจาก candle ที่มี wick ยาวผิดปกติ = market ปฏิเสธราคานั้น\n• Bearish: highest body ของ candle ที่ sweep BSL = resistance\n• Bullish: lowest body ของ candle ที่ sweep SSL = support\n• Rejection Block + CISD OB → ราคาต้องไม่กลับมา tap Rejection Block", tag: "PD Arrays" },
+  { term: "Displacement", def: "การเคลื่อนที่ของราคาแบบ aggressive ที่มี momentum สูง\n• ต้องมี candle body ใหญ่ ทิ้ง FVG ไว้\n• ยืนยัน BOS/ChoCH ได้จริง (BOS ที่ไม่มี displacement = weak)\n• Displacement + FVG = CISD confirmation\n• ไม่มี displacement = structure break ไม่นับ", tag: "Market Structure" },
+  { term: "Liquidity Void", def: "ช่วงที่ราคาวิ่งแรงมากจน candle body เกือบไม่มี wick\n= ราคาผ่านโซนนั้นอย่างรวดเร็ว ไม่มี two-sided trading\n• ราคามักกลับมา fill liquidity void ทีหลัง\n• คล้าย FVG แต่ใหญ่กว่า — ใช้เป็น magnet สำหรับ DOL", tag: "Liquidity" },
+  { term: "Silver Bullet", def: "ICT entry model ที่ใช้เฉพาะช่วง 10:00–11:00 AM NY time\n1. ระบุ DOL (BSL หรือ SSL)\n2. รอ liquidity sweep ใน killzone\n3. FVG เกิดหลัง sweep = entry zone\n4. TP = DOL ที่ตั้งไว้\n• เป็นหนึ่งใน cleanest setup เพราะ timing แม่นยำมาก", tag: "Timing" },
+  { term: "PD Array Stack", def: "เมื่อ PD Arrays หลายอย่าง overlap กัน = confluence สูงมาก\nตัวอย่าง stack ที่แรง:\n• OB + FVG + OTE zone → entry ideal\n• Breaker + IFVG → reversal แรง\n• CISD OB + BPR → trend continuation\n• ยิ่ง stack มาก = SL แคบลงได้, RR ดีขึ้น", tag: "PD Arrays" },
 ];
 
 const TAG_COLORS = {
@@ -47,10 +54,13 @@ const SCORING = [
     { label: "BOS + Displacement ชัดเจน", pts: 10 },
     { label: "CISD ยืนยัน (มี FVG ใน expansion leg)", pts: 5 },
   ]},
-  { category: "Entry Zone", max: 25, items: [
+  { category: "Entry Zone", max: 40, items: [
     { label: "FVG/OB ใน Discount (bullish) หรือ Premium (bearish)", pts: 10 },
     { label: "OTE Alignment (61.8–78.6% zone)", pts: 8 },
     { label: "IDM ถูก sweep ก่อน entry", pts: 7 },
+    { label: "IFVG เป็น POI (FVG เดิม fail → กลายเป็น S/R ใหม่)", pts: 5 },
+    { label: "Breaker Block เป็น POI (OB fail → reverse zone)", pts: 5 },
+    { label: "FVG size ≥ 30% ของ ATR14 (significant displacement)", pts: 5 },
   ]},
   { category: "Timing", max: 20, items: [
     { label: "อยู่ใน Killzone", pts: 10 },
@@ -188,9 +198,9 @@ function PreEntryTab() {
   const allItems = SCORING.flatMap(s => s.items);
   const score = allItems.reduce((sum, item) => checks[item.label] ? sum + item.pts : sum, 0);
 
-  const decision = score >= 80 ? { label: "🟢 HIGH CONFLUENCE", sub: "Execute — ideal setup", color: "#10b981", bg: "#052e16" }
-    : score >= 65 ? { label: "🟡 MODERATE", sub: "Execute ด้วย reduced size + tight SL", color: "#f59e0b", bg: "#2d1e00" }
-    : score >= 50 ? { label: "🟠 LOW CONFLUENCE", sub: "รอ confirmation เพิ่ม", color: "#f97316", bg: "#2c1400" }
+  const decision = score >= 92 ? { label: "🟢 HIGH CONFLUENCE", sub: "Execute — ideal setup", color: "#10b981", bg: "#052e16" }
+    : score >= 75 ? { label: "🟡 MODERATE", sub: "Execute ด้วย reduced size + tight SL", color: "#f59e0b", bg: "#2d1e00" }
+    : score >= 58 ? { label: "🟠 LOW CONFLUENCE", sub: "รอ confirmation เพิ่ม", color: "#f97316", bg: "#2c1400" }
     : { label: "🔴 NO TRADE", sub: "Conditions not met — skip", color: "#ef4444", bg: "#1e0606" };
 
   const gateItems = [
@@ -211,13 +221,13 @@ function PreEntryTab() {
       <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 14, padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <span style={{ fontSize: 13, color: "#64748b", fontWeight: 700 }}>CONFLUENCE SCORE</span>
-          <span style={{ fontSize: 28, fontWeight: 900, color: score >= 65 ? "#10b981" : score >= 50 ? "#f59e0b" : "#ef4444" }}>{score}<span style={{ fontSize: 16, color: "#334155" }}>/100</span></span>
+          <span style={{ fontSize: 28, fontWeight: 900, color: score >= 92 ? "#10b981" : score >= 75 ? "#f59e0b" : "#ef4444" }}>{score}<span style={{ fontSize: 16, color: "#334155" }}>/115</span></span>
         </div>
         <div style={{ height: 8, background: "#1e293b", borderRadius: 4 }}>
-          <div style={{ width: `${score}%`, height: "100%", background: score >= 80 ? "#10b981" : score >= 65 ? "#f59e0b" : score >= 50 ? "#f97316" : "#ef4444", borderRadius: 4, transition: "width 0.4s, background 0.4s" }} />
+          <div style={{ width: `${(score/115)*100}%`, height: "100%", background: score >= 92 ? "#10b981" : score >= 75 ? "#f59e0b" : score >= 58 ? "#f97316" : "#ef4444", borderRadius: 4, transition: "width 0.4s, background 0.4s" }} />
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 11, color: "#334155" }}>
-          <span>0</span><span style={{ color: "#ef4444" }}>50</span><span style={{ color: "#f97316" }}>65</span><span style={{ color: "#10b981" }}>80</span><span>100</span>
+          <span>0</span><span style={{ color: "#ef4444" }}>58</span><span style={{ color: "#f97316" }}>75</span><span style={{ color: "#10b981" }}>92</span><span>115</span>
         </div>
       </div>
 
